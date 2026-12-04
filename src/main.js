@@ -1336,11 +1336,20 @@ if (!app.requestSingleInstanceLock()) {
     powerMonitor.on('lock-screen', () => lockVault('system'));
     powerMonitor.on('suspend', () => lockVault('system'));
     // Look for updates soon after the computer wakes up or is unlocked (timers pause during sleep).
+    // After a sleep / screen lock the vault locked itself while Touch ID couldn't be shown; once the
+    // computer is awake again, the lock screen asks for Touch ID / Windows Hello (if the window is open).
+    const askBiometricAgain = () => setTimeout(() => {
+      if (win && !win.isDestroyed() && win.isVisible() && !win.isMinimized() && vault && !vault.isUnlocked()) win.webContents.send('bio:retry');
+    }, 1500);
     powerMonitor.on('resume', () => {
       updater.checkSoon(15000);
       reminders.check(); // timers pause during sleep
+      askBiometricAgain();
     });
-    powerMonitor.on('unlock-screen', () => updater.checkSoon(5000));
+    powerMonitor.on('unlock-screen', () => {
+      updater.checkSoon(5000);
+      askBiometricAgain();
+    });
 
     app.on('activate', showWindow); // Mac: clicking the Dock icon
   });

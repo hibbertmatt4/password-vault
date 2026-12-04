@@ -45,6 +45,7 @@ contextBridge.exposeInMainWorld('api', {
   getPrefs: () => ipcRenderer.invoke('prefs:get'),
   setPref: (key, value) => ipcRenderer.invoke('prefs:set', key, value),
   onShown: (cb) => ipcRenderer.on('window:shown', () => cb()),
+  onBioRetry: (cb) => ipcRenderer.on('bio:retry', () => cb()),
   onFullScreen: (cb) => ipcRenderer.on('window:fullscreen', (_e, on) => cb(on)),
   notifyGet: () => ipcRenderer.invoke('notify:get'),
   notifySet: (kind, on) => ipcRenderer.invoke('notify:set', kind, !!on),

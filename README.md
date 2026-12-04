@@ -104,7 +104,7 @@ Brand logos come from [Simple Icons](https://simpleicons.org) (CC0). Brand names
 ## Unlock with Touch ID or Windows Hello
 On a Mac with **Touch ID**, or a Windows PC with **Windows Hello** (fingerprint reader, face camera or Hello PIN), go to **Settings → Unlock with Touch ID / Windows Hello → Turn on**. Confirm with your master password and your fingerprint or face.
 
-- **Unlocking:** the lock screen shows **Unlock with Touch ID / Windows Hello**. When the app opens, it asks straight away.
+- **Unlocking:** the lock screen shows **Unlock with Touch ID / Windows Hello**. When the app opens, after the vault locks from inactivity, and when the computer wakes up or is unlocked while the lock screen is showing, it asks straight away. If you cancel, the **Unlock with Touch ID / Windows Hello** button stays on the lock screen to ask again. (Locking by hand doesn't ask, so a locked vault stays locked.) If the computer ever refuses to hand back the stored key, for example after an update, type your master password once and it starts working again by itself.
 - **Confirming it's you:** anywhere else the app asks for your master password, such as turning on sync, you can tap **Use Touch ID / Windows Hello instead**. Two exceptions need the typed password: **changing your master password**, and combining with a different vault from another computer.
 - **Master password still needed:** once a week, after the master password is changed on any of your computers, and whenever you turn the feature off and on again.
 - **Per computer:** it's set up separately on each computer, and the option only appears where the hardware is available.

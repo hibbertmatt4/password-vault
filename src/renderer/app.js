@@ -106,8 +106,9 @@ document.querySelectorAll('.eye-btn').forEach((btn) => {
 let providers = [];
 let lockScreenShownBefore = false;
 
-async function showLockScreen(message) {
-  // Only the very first lock screen after the app opens may pop up Touch ID / Windows Hello by itself.
+async function showLockScreen(message, askBio) {
+  // Touch ID / Windows Hello pops up by itself when the app opens (and after an idle lock, or after
+  // the computer wakes up / unlocks: see onBioRetry). `askBio` says so explicitly for a lock.
   const appJustOpened = !lockScreenShownBefore;
   lockScreenShownBefore = true;
   const status = await window.api.status();
@@ -143,7 +144,7 @@ async function showLockScreen(message) {
   $('create-location-wrap').classList.toggle('hidden', !creating);
   if (creating) await fillCreateLocations();
   $('master').focus();
-  await updateBioButton(appJustOpened && !message);
+  await updateBioButton(askBio === undefined ? appJustOpened && !message : askBio);
 }
 
 // ---------- Touch ID / Windows Hello ----------
@@ -157,7 +158,9 @@ async function updateBioButton(mayAutoPrompt) {
       $('lock-error').textContent =
         bio.reason === 'expired'
           ? `Enter your master password — ${bio.name} needs it once a week.`
-          : `Your master password changed. Enter it once to keep using ${bio.name}.`;
+          : bio.reason === 'reset'
+            ? `Enter your master password once to get ${bio.name} working again.`
+            : `Your master password changed. Enter it once to keep using ${bio.name}.`;
     }
     return;
   }
@@ -177,6 +180,11 @@ const justClosed = () => Date.now() - closedLockAt < 4000;
 window.api.onShown(() => {
   if (justClosed()) return;
   if (!$('lock-screen').classList.contains('hidden') && !creating && !bioBusy) updateBioButton(true);
+});
+
+// The computer woke up or was unlocked while this lock screen is showing: ask for Touch ID / Windows Hello now.
+window.api.onBioRetry(() => {
+  if (!$('lock-screen').classList.contains('hidden') && !creating && !bioBusy && !justClosed()) updateBioButton(true);
 });
 
 let bioBusy = false;
@@ -4423,7 +4431,9 @@ window.api.onLocked((reason) => {
     system: 'Locked because your computer was locked or went to sleep.',
     'password-changed': 'Your master password was changed on another computer. Unlock with the new one.',
   };
-  showLockScreen(messages[reason] || '');
+  // Idle lock: ask for Touch ID again right away. Locking by hand or closing: don't. Sleep / screen lock:
+  // wait for the computer to wake (onBioRetry), since Touch ID can't be shown while it's asleep.
+  showLockScreen(messages[reason] || '', reason === 'idle');
 });
 
 // ---------- updates ----------

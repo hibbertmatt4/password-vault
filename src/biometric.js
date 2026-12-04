@@ -129,7 +129,14 @@ function saveKey(info) {
 function refresh(info) {
   const s = readStore();
   if (!s) return;
-  if (s.filePath !== info.filePath || s.salt !== info.salt) return saveKey(info); // vault moved or password changed here
+  if (s.broken || s.filePath !== info.filePath || s.salt !== info.salt) {
+    // vault moved, password changed here, or the old sealed key couldn't be read: seal the current key again
+    try {
+      return saveKey(info);
+    } catch {
+      return;
+    }
+  }
   s.passwordAt = new Date().toISOString();
   writeStore(s);
 }
@@ -142,7 +149,10 @@ async function status(vaultInfo) {
   base.available = true;
   if (!s) return base;
   base.enabled = true;
-  if (vaultInfo && (s.filePath !== vaultInfo.filePath || (vaultInfo.salt && s.salt !== vaultInfo.salt))) {
+  if (s.broken) {
+    base.needsPassword = true;
+    base.reason = 'reset';
+  } else if (vaultInfo && (s.filePath !== vaultInfo.filePath || (vaultInfo.salt && s.salt !== vaultInfo.salt))) {
     base.needsPassword = true;
     base.reason = 'changed';
   } else if (Date.now() - new Date(s.passwordAt).getTime() > RECHECK_DAYS * 864e5) {
@@ -156,13 +166,16 @@ async function status(vaultInfo) {
 async function unlockKey(reason) {
   const s = readStore();
   if (!s) return { error: 'notEnabled' };
+  if (s.broken) return { error: 'unreadable' };
   if (Date.now() - new Date(s.passwordAt).getTime() > RECHECK_DAYS * 864e5) return { error: 'expired' };
   if (!(await prompt(reason))) return { error: 'cancelled' };
   try {
     const key = Buffer.from(safeStorage.decryptString(Buffer.from(s.sealedKey, 'base64')), 'base64');
     return { key, salt: s.salt, filePath: s.filePath };
   } catch {
-    disable();
+    // The computer wouldn't hand the sealed key back (for example the Keychain was refused after an app update).
+    // Keep the setting, but ask for the master password once: that seals a fresh key and Touch ID / Hello works again.
+    writeStore({ ...s, broken: true });
     return { error: 'unreadable' };
   }
 }
