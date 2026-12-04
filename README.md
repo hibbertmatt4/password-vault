@@ -158,7 +158,7 @@ Mac apps have to be built on a Mac. If you don't have one, GitHub can build it f
 
 GitHub builds the Mac version automatically each time a new version is released (see **Releasing an update** below). Download the `.dmg` file from the repository's **Releases** page. The Windows installer is on the same page.
 
-The Mac app isn't signed by Apple, so macOS blocks it the first time. The installer window explains this and has a shortcut called **If macOS blocks the app, click here**: after you've tried to open the app once, double-click it to jump straight to **Privacy & Security**, then click **Open Anyway**. Or go there yourself: **System Settings → Privacy & Security**, scroll to **Security**, and click **Open Anyway**. If that button isn't there, run `xattr -dr com.apple.quarantine "/Applications/Password Vault.app"` in Terminal.
+The Mac app isn't signed by Apple, so macOS blocks it the first time. The installer window explains this too. After you've tried to open the app once, go to **System Settings → Privacy & Security**, scroll to **Security**, and click **Open Anyway**. If that button isn't there, run `xattr -dr com.apple.quarantine "/Applications/Password Vault.app"` in Terminal.
 
 If you do have a Mac: install Node.js, then run `npm install` and `npm run dist:mac` in this folder.
 
