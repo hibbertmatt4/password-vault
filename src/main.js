@@ -797,6 +797,7 @@ function registerIpc() {
         // Already set up on another computer: use that vault instead of making a second one.
         setVaultPath(existing);
         openVaultAt(existing);
+        freshSetup = true; // the master password typed next turns Touch ID / Hello on
         return { ok: false, existing: true };
       }
       const target = sync.vaultPathIn(folder);
@@ -807,6 +808,7 @@ function registerIpc() {
       openVaultAt(localPath);
     }
     await vault.create(password);
+    await autoEnableBiometric();
     return { ok: true };
   });
 
@@ -829,6 +831,7 @@ function registerIpc() {
     if (!existing) return { ok: false, error: 'notFound' };
     setVaultPath(existing);
     openVaultAt(existing);
+    freshSetup = true;
     return { ok: true, where: sync.describe(existing, localPath) };
   });
 
@@ -934,6 +937,7 @@ function registerIpc() {
     checkForRemoteChanges(); // catch anything the other computer saved while we were unlocking
     shareReminders(); // (also covers a vault that isn't synced yet: nothing happens then)
     biometric.refresh(vault.keyInfo()); // master password used: restart the Touch ID / Hello 7-day clock
+    if (freshSetup) await autoEnableBiometric(); // just connected this computer to an existing vault
     rebuildTrayMenu();
     return { ok: true };
   });
@@ -959,7 +963,23 @@ function registerIpc() {
     return matches ? { ok: true } : { ok: false, needsPassword: true, error: 'Type your master password to continue.' };
   }
 
-  const bioVaultInfo = () => ({ filePath: vault.filePath, salt: vault.isUnlocked() ? vault.keyInfo().salt : vault.fileSalt() });
+  // Touch ID / Windows Hello is on by default: when a vault is created here, or this computer first connects to
+  // an existing one, seal the key right away (Touch ID / Hello still has to confirm before it's ever released).
+  // Not if the person turned it off in Settings, or this computer has none.
+  let freshSetup = false;
+  async function autoEnableBiometric() {
+    freshSetup = false;
+    try {
+      if (settings.get('bioOff') === true || !vault.isUnlocked()) return;
+      const st = await biometric.status(null);
+      if (!st.available || st.enabled) return;
+      biometric.saveKey(vault.keyInfo());
+    } catch {
+      /* stays off; it can still be turned on in Settings */
+    }
+  }
+
+  const bioVaultInfo = () =>({ filePath: vault.filePath, salt: vault.isUnlocked() ? vault.keyInfo().salt : vault.fileSalt() });
 
   ipcMain.handle('bio:status', () => biometric.status(vault.exists() ? bioVaultInfo() : null));
 
@@ -973,11 +993,13 @@ function registerIpc() {
       return { ok: false, error: `${biometric.name()} didn't confirm it was you. Nothing was changed.` };
     }
     biometric.saveKey(vault.keyInfo());
+    settings.set('bioOff', false);
     return { ok: true };
   });
 
   ipcMain.handle('bio:disable', () => {
     biometric.disable();
+    settings.set('bioOff', true); // chosen by the person: don't switch it back on by itself
     return { ok: true };
   });
 

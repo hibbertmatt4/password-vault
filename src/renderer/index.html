@@ -64,6 +64,8 @@
       <h1>Password <em>Vault</em></h1>
       <p id="lock-subtitle" class="page-sub"></p>
       <div id="lock-sync" class="sync-pill hidden"></div>
+      <!-- first run: right under the title so it's seen without scrolling -->
+      <button type="button" id="connect-link" class="link-btn hidden">Already use Password Vault on another computer? <strong>Connect to it</strong></button>
 
       <!-- Shown when the synced vault can't be found (cloud drive not running yet, etc.) -->
       <div id="missing-panel" class="missing-panel hidden">
@@ -97,7 +99,6 @@
         </button>
         <p id="lock-error" class="error" role="alert"></p>
       </form>
-      <button type="button" id="connect-link" class="link-btn hidden">Already use Password Vault on another computer? <strong>Connect to it</strong></button>
     </div>
   </section>
 

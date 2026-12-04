@@ -102,7 +102,7 @@ Brand logos come from [Simple Icons](https://simpleicons.org) (CC0). Brand names
 **Getting back to the blank screen:** click the open login again, click empty space in the sidebar or on the page, or press **Esc**. (An open editor is never closed this way, so you can't lose unsaved changes.)
 
 ## Unlock with Touch ID or Windows Hello
-On a Mac with **Touch ID**, or a Windows PC with **Windows Hello** (fingerprint reader, face camera or Hello PIN), go to **Settings → Unlock with Touch ID / Windows Hello → Turn on**. Confirm with your master password and your fingerprint or face.
+On a Mac with **Touch ID**, or a Windows PC with **Windows Hello** (fingerprint reader, face camera or Hello PIN), it turns itself on when you create your vault (or first connect to one from another computer), so the next unlock can use your fingerprint or face. You can turn it off or on again under **Settings → Unlock with Touch ID / Windows Hello**; once you've turned it off, it stays off. Turning it on there asks for your master password and your fingerprint or face.
 
 - **Unlocking:** the lock screen shows **Unlock with Touch ID / Windows Hello**. When the app opens, after the vault locks from inactivity, and when the computer wakes up or is unlocked while the lock screen is showing, it asks straight away. If you cancel, the **Unlock with Touch ID / Windows Hello** button stays on the lock screen to ask again. (Locking by hand doesn't ask, so a locked vault stays locked.) If the computer ever refuses to hand back the stored key, for example after an update, type your master password once and it starts working again by itself.
 - **Confirming it's you:** anywhere else the app asks for your master password, such as turning on sync, you can tap **Use Touch ID / Windows Hello instead**. Two exceptions need the typed password: **changing your master password**, and combining with a different vault from another computer.
@@ -131,7 +131,7 @@ If the folder you pick (with **Set up sync** or **Change folder**) already has a
 
 **Other computers**
 1. Install the cloud drive's app and sign in.
-2. Open Password Vault and click **Already use Password Vault on another computer? Connect to it**.
+2. Open Password Vault and click **Already use Password Vault on another computer? Connect to it**. It's right under the title on the first screen, so you don't need to scroll.
 3. Pick the same drive and unlock with the same master password.
 
 **How it behaves**
