@@ -1,7 +1,7 @@
 {
   "name": "password-vault",
   "productName": "Password Vault",
-  "version": "1.31.3",
+  "version": "1.31.4",
   "description": "Password Vault",
   "main": "src/main.js",
   "author": "Matt",
@@ -98,7 +98,8 @@
       "identity": null,
       "icon": "build/icon-mac.png",
       "extendInfo": {
-        "NSAppSleepDisabled": true
+        "NSAppSleepDisabled": true,
+        "NSPrefersDisplaySafeAreaCompatibilityMode": false
       },
       "artifactName": "Password-Vault-${version}-mac.${ext}"
     }

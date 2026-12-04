@@ -761,6 +761,13 @@ function buildMenu() {
         { label: 'Zoom In', accelerator: 'CmdOrCtrl+Plus', registerAccelerator: false, click: () => stepZoom(1) },
         { label: 'Zoom Out', accelerator: 'CmdOrCtrl+-', registerAccelerator: false, click: () => stepZoom(-1) },
         { label: 'Actual Size', accelerator: 'CmdOrCtrl+0', registerAccelerator: false, click: () => setZoom(1) },
+        { type: 'separator' },
+        {
+          label: 'Full Screen',
+          accelerator: isMac ? 'Ctrl+Cmd+F' : 'F11',
+          registerAccelerator: false,
+          click: () => { if (win && !win.isDestroyed()) win.setFullScreen(!win.isFullScreen()); },
+        },
       ],
     },
     { role: 'windowMenu' },
