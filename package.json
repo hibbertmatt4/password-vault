@@ -1,7 +1,7 @@
 {
   "name": "password-vault",
   "productName": "Password Vault",
-  "version": "1.31.0",
+  "version": "1.31.1",
   "description": "Password Vault",
   "main": "src/main.js",
   "author": "Matt",
@@ -58,6 +58,32 @@
       "allowToChangeInstallationDirectory": true,
       "include": "build/installer.nsh",
       "artifactName": "Password-Vault-Setup-${version}.${ext}"
+    },
+    "dmg": {
+      "window": {
+        "width": 540,
+        "height": 440
+      },
+      "contents": [
+        {
+          "x": 130,
+          "y": 190,
+          "type": "file"
+        },
+        {
+          "x": 410,
+          "y": 190,
+          "type": "link",
+          "path": "/Applications"
+        },
+        {
+          "x": 270,
+          "y": 340,
+          "type": "file",
+          "path": "build/open-security-settings.webloc",
+          "name": "If macOS blocks the app, click here"
+        }
+      ]
     },
     "mac": {
       "category": "public.app-category.productivity",
