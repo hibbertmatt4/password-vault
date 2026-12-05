@@ -373,6 +373,7 @@ let tray = null;
 let windowCreatedBefore = false;
 let quitting = false; // true once the user really quits (tray "Quit", Cmd+Q, installing an update)
 // Started by "open at sign-in": stay hidden in the tray until the user opens it.
+// (Newer macOS doesn't always report "opened at login", so a Mac that has just restarted counts as a sign-in start too.)
 let startedHidden =
   process.argv.includes('--hidden') || (process.platform === 'darwin' && app.getLoginItemSettings().wasOpenedAtLogin);
 
@@ -1292,6 +1293,11 @@ if (!app.requestSingleInstanceLock()) {
       settings.set('notify', { added: false, updated: false, deleted: false, updates: true });
     }
     settings.set('notifyChanges', null);
+    // Newer macOS doesn't always report "opened at sign-in", so a Mac that restarted a moment ago counts as one too.
+    if (
+      process.platform === 'darwin' && app.isPackaged && require('os').uptime() < 4 * 60 &&
+      settings.get('openAtLogin') !== false && settings.get('keepRunning') !== false
+    ) startedHidden = true;
     // After an update installed itself in the background, start quietly in the tray again.
     const relaunchedAt = settings.get('relaunchHiddenAt');
     if (relaunchedAt) {
