@@ -240,6 +240,11 @@
             if (v > 1 && v <= 20) el.setAttribute(a, String(v));
           }
         }
+        // a table with the text beside it (on the left or right of the notes)
+        if (tag === 'table') {
+          const side = n.getAttribute('data-side');
+          if (side === 'left' || side === 'right') el.setAttribute('data-side', side);
+        }
         if (tag === 'br') {
           to.appendChild(el);
           continue;

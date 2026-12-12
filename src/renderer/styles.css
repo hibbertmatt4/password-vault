@@ -804,6 +804,20 @@ button.secret-copy:hover { background: rgba(197, 168, 130, 0.25); border-color: 
 button.secret-copy.copied, button.secret-copy.copied:hover { background: rgba(197, 168, 130, 0.45); border-color: var(--tan); }
 .rich [data-secret].secret-open { align-self: center; }
 .rich table { border-collapse: collapse; margin: 6px 0; min-width: 40%; max-width: 100%; }
+/* a table with text beside it: the table sits on one side and the lines after it wrap around it */
+.rich { display: flow-root; }
+.rich table[data-side] { min-width: 0; max-width: 62%; margin-top: 3px; }
+.rich table[data-side='left'] { float: left; margin-right: 14px; }
+.rich table[data-side='right'] { float: right; margin-left: 14px; }
+.rich table[data-side] ~ table:not([data-side]) { clear: both; }
+/* the handle for dragging a table (shown on the table the mouse is over), and where it will land */
+button.table-handle {
+  position: fixed; z-index: 8000; width: 22px; height: 22px; padding: 0; margin: 0; border-radius: 6px; cursor: grab;
+  display: flex; align-items: center; justify-content: center; font-size: 13px; line-height: 1;
+  background: var(--green); border: 1px solid var(--green); color: var(--cream); touch-action: none;
+}
+button.table-handle:active { cursor: grabbing; }
+.table-drop { position: fixed; z-index: 7999; pointer-events: none; border: 2px dashed var(--tan); border-radius: 6px; background: rgba(197, 168, 130, 0.18); }
 .rich td { border: 1px solid rgba(49, 61, 42, 0.3); padding: 5px 8px; min-width: 48px; vertical-align: top; }
 .rich td[data-fill='yellow'] { background-color: #fff176; } .rich td[data-fill='orange'] { background-color: #ffcc80; }
 .rich td[data-fill='coral'] { background-color: #ffab91; } .rich td[data-fill='pink'] { background-color: #f8bbd0; }

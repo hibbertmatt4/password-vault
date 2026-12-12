@@ -2429,6 +2429,11 @@ $('notes-toolbar').addEventListener('click', (e) => {
       { text: 'Fill column…', icon: ICON_BUCKET, run: fill('column') },
       { text: 'Fill table…', icon: ICON_BUCKET, run: fill('table') },
       '-',
+      { label: 'Text beside the table' },
+      { text: 'Table on the left, text on the right', run: edit((c) => setTableSide(c.closest('table'), 'left')) },
+      { text: 'Table on the right, text on the left', run: edit((c) => setTableSide(c.closest('table'), 'right')) },
+      { text: 'Table on its own line', run: edit((c) => setTableSide(c.closest('table'), '')) },
+      '-',
       { text: 'Insert row above', icon: ICON.plus, run: edit((c) => RichNotes.addRow(c, false)) },
       { text: 'Insert row below', icon: ICON.plus, run: edit((c) => RichNotes.addRow(c, true)) },
       { text: 'Insert column left', icon: ICON.plus, run: edit((c) => RichNotes.addColumn(c, false)) },
@@ -2559,6 +2564,130 @@ function insertTable(rows, cols) {
   const table = [...notesEd.querySelectorAll('table')].find((t) => !before.has(t));
   placeCaret(table ? table.querySelector('td') : null);
 }
+
+// ---------- tables beside text, and dragging tables ----------
+const isBlockNode = (n) => !!n && n.nodeType === 1 && /^(DIV|P|UL|OL|TABLE)$/.test(n.tagName);
+// Keep somewhere to type after (beside) a table that ends the notes.
+function lineAfterTable(table) {
+  for (let n = table; n && n !== notesEd; n = n.parentNode) if (n.nextSibling) return;
+  const line = document.createElement('div');
+  line.appendChild(document.createElement('br'));
+  notesEd.appendChild(line);
+}
+function setTableSide(table, side) {
+  side ? table.setAttribute('data-side', side) : table.removeAttribute('data-side');
+  if (side) lineAfterTable(table);
+}
+// The places a table can be dropped: the start of each line of the notes.
+function noteLines(skip) {
+  const lines = [];
+  let prev = null;
+  for (const n of notesEd.childNodes) {
+    if (n === skip) continue;
+    if (!prev || prev.nodeName === 'BR' || isBlockNode(prev) || isBlockNode(n)) {
+      const r = document.createRange();
+      r.selectNode(n);
+      const box = r.getClientRects()[0];
+      if (box) lines.push({ node: n, top: box.top });
+    }
+    prev = n;
+  }
+  return lines;
+}
+// Where the pointer would put the table: the line it goes before (null = the end) and the side.
+function tableDropAt(table, x, y) {
+  const ed = notesEd.getBoundingClientRect();
+  const part = (x - ed.left) / ed.width;
+  const side = part < 0.34 ? 'left' : part > 0.66 ? 'right' : '';
+  const lines = noteLines(table.parentNode === notesEd ? table : null);
+  let i = -1;
+  while (i + 1 < lines.length && lines[i + 1].top <= y) i++;
+  const last = notesEd.lastElementChild && notesEd.lastElementChild.getBoundingClientRect();
+  const atEnd = !lines.length || (last && y > last.bottom + 6);
+  const line = atEnd ? null : lines[Math.max(0, i)];
+  return { side, before: line && line.node, top: line ? line.top : last ? last.bottom : ed.top + 10 };
+}
+function moveTable(table, { side, before }) {
+  let target = before;
+  // (its own wrapper line: leave it where it is)
+  if (target && target !== table && target.contains(table)) target = target.nextSibling;
+  if (target !== table) {
+    const { parentNode: from, previousSibling: a, nextSibling: b } = table;
+    notesEd.insertBefore(table, target);
+    // the table was what kept the lines around it apart
+    if (a && b && a.parentNode === from && a.nodeName !== 'BR' && !isBlockNode(a) && !isBlockNode(b)) from.insertBefore(document.createElement('br'), b);
+    if (from !== notesEd && !from.textContent.trim() && !from.querySelector('img,table')) from.remove();
+  }
+  // (a floated table would otherwise climb up beside a loose line of text just above it)
+  const above = table.previousSibling;
+  if (side && above && above.nodeName !== 'BR' && !isBlockNode(above)) table.before(document.createElement('br'));
+  setTableSide(table, side);
+  lineAfterTable(table);
+  notesEd.dispatchEvent(new Event('input'));
+}
+(() => {
+  const handle = Object.assign(document.createElement('button'), { type: 'button', className: 'table-handle hidden', textContent: '✥', title: 'Drag to move the table' });
+  handle.setAttribute('aria-label', 'Drag to move the table');
+  const ghost = Object.assign(document.createElement('div'), { className: 'table-drop hidden' });
+  document.body.append(handle, ghost);
+  let table = null;
+  let drop = null;
+  const place = () => {
+    const t = table.getBoundingClientRect();
+    const ed = notesEd.getBoundingClientRect();
+    handle.style.left = `${Math.max(ed.left, t.left - 11)}px`;
+    handle.style.top = `${Math.max(ed.top, t.top - 11)}px`;
+  };
+  const drop_ = () => {
+    drop = null;
+    table = null;
+    hide(handle);
+    hide(ghost);
+  };
+  notesEd.addEventListener('mousemove', (e) => {
+    if (drop || e.buttons) return;
+    const t = e.target.closest && e.target.closest('table');
+    if (!t || !notesEd.contains(t)) return;
+    table = t;
+    show(handle);
+    place();
+  });
+  document.addEventListener('mousemove', (e) => {
+    if (!table || drop || e.target === handle) return;
+    const t = table.getBoundingClientRect();
+    if (!table.isConnected || e.clientX < t.left - 20 || e.clientX > t.right + 20 || e.clientY < t.top - 20 || e.clientY > t.bottom + 20) drop_();
+  });
+  document.addEventListener('scroll', () => !drop && table && drop_(), true);
+  notesEd.addEventListener('keydown', () => table && drop_());
+  handle.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0 || !table || !table.isConnected) return;
+    e.preventDefault();
+    drop = { started: [e.clientX, e.clientY] };
+  });
+  // (listened for on the whole page: the pointer leaves the little handle as soon as it moves)
+  document.addEventListener('pointermove', (e) => {
+    if (!drop) return;
+    if (!drop.at && Math.hypot(e.clientX - drop.started[0], e.clientY - drop.started[1]) < 5) return;
+    // near the top or bottom edge, scroll long notes
+    const ed = notesEd.getBoundingClientRect();
+    if (e.clientY < ed.top + 24) notesEd.scrollTop -= 12;
+    else if (e.clientY > ed.bottom - 24) notesEd.scrollTop += 12;
+    drop.at = tableDropAt(table, e.clientX, e.clientY);
+    const t = table.getBoundingClientRect();
+    const width = Math.min(t.width, ed.width - 24);
+    ghost.style.width = `${width}px`;
+    ghost.style.height = `${t.height}px`;
+    ghost.style.left = `${drop.at.side === 'right' ? ed.right - width - 12 : ed.left + 12}px`;
+    ghost.style.top = `${drop.at.top}px`;
+    show(ghost);
+  });
+  document.addEventListener('pointerup', () => {
+    if (!drop) return;
+    if (drop.at && table.isConnected) moveTable(table, drop.at);
+    drop_();
+  });
+  document.addEventListener('pointercancel', () => drop && drop_());
+})();
 
 // Tab / Shift+Tab move between table cells (Tab in the last cell adds a row). Ctrl+Shift+X: strikethrough.
 notesEd.addEventListener('keydown', (e) => {
