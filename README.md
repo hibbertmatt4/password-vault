@@ -70,7 +70,7 @@ An offline, encrypted password manager for Windows and Mac.
     - Each login's page and editor also show its own reminders.
   - **Editing:** **Edit** on an upcoming reminder changes its message, time or repeat. **Edit** on one under *Sent recently* opens it with its message filled in, so you can pick a new time or make it repeat; saving moves it back to *Upcoming*.
   - **On all your computers:** when your vault is synced, reminders are too. One made on your Windows PC shows up on your Mac (and the other way round), including edits, cancellations and which ones have been sent. They're stored encrypted in the synced vault file, and each computer reads them even while locked, so they go off wherever Password Vault is running. (Both computers need this version or newer. Reminders you already had join in the first time you unlock after updating.) If you don't use sync, they stay on that computer.
-  - **Cancelling:** use **Cancel** on any reminder. Deleting a login also cancels its reminders.
+  - **Deleting:** use **Delete** on any reminder; it asks “Are you sure?” first. Deleting a login also deletes its reminders.
   - **Updates and your reminders:** they live in their own file on your computer (`reminders.json` in Password Vault's data folder), which updating never touches. It's written safely (to a temporary file first) with a backup copy beside it; if the file is ever damaged the backup is used, and the damaged one is kept aside rather than overwritten. A one-time reminder that has gone off moves from *Upcoming* to *Sent recently* (for 60 days).
   - **Where they're kept:** on that computer only, sealed by the operating system. They don't sync.
 - Built-in strong password generator and a strength meter.

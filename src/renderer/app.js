@@ -3933,7 +3933,7 @@ async function deleteLogin(e) {
   // (The app's own pop-up, not the browser's confirm(): on Windows that one can leave text fields
   // unable to take typing until you switch windows.)
   const n = reminderCache.upcoming.filter((r) => r.loginId === e.id).length;
-  const also = n ? ` Its ${n} reminder${n === 1 ? '' : 's'} will be cancelled too.` : '';
+  const also = n ? ` Its ${n} reminder${n === 1 ? '' : 's'} will be deleted too.` : '';
   const sure = await ask({ title: `Delete “${e.title}”?`, text: 'This cannot be undone.' + also, ok: 'Delete', danger: true, input: false });
   if (!sure) return;
   const res = await window.api.remove(e.id);
@@ -4374,7 +4374,7 @@ $('reminder-form').addEventListener('submit', async (e) => {
   toast(`Reminder set for ${whenText(res.reminder.at)}${res.reminder.repeat ? `, ${REPEAT_SHORT[res.reminder.repeat]}` : ''}`);
 });
 
-// One reminder in a list. opts: { showLogin, note, button: 'Cancel' | 'Remove', onButton, open }
+// One reminder in a list. opts: { showLogin, note, onButton (what its Delete button does), open }
 function reminderItem(r, opts = {}) {
   const li = document.createElement('li');
   li.insertAdjacentHTML('afterbegin', ICON.bell);
@@ -4392,8 +4392,8 @@ function reminderItem(r, opts = {}) {
     body.title = `Open “${r.loginTitle}”`;
     body.addEventListener('click', () => selectEntry(r.loginId));
   }
-  const btn = Object.assign(document.createElement('button'), { type: 'button', className: 'reminder-cancel', textContent: opts.button || 'Cancel' });
-  btn.addEventListener('click', () => opts.onButton(r));
+  const btn = Object.assign(document.createElement('button'), { type: 'button', className: 'reminder-cancel', textContent: 'Delete' });
+  btn.addEventListener('click', async () => (await sureToDeleteReminder(r)) && opts.onButton(r));
   const actions = Object.assign(document.createElement('div'), { className: 'reminder-actions' });
   if (opts.onEdit) {
     const edit = Object.assign(document.createElement('button'), { type: 'button', className: 'reminder-cancel reminder-edit', textContent: opts.editLabel || 'Edit' });
@@ -4405,11 +4405,15 @@ function reminderItem(r, opts = {}) {
   return li;
 }
 
-async function cancelReminder(r) {
+// Every Delete button on a reminder asks first.
+const sureToDeleteReminder = (r) =>
+  ask({ title: 'Delete this reminder?', text: `Are you sure you want to delete “${r.text}”? This cannot be undone.`, ok: 'Delete', danger: true, input: false });
+
+async function deleteReminder(r) {
   const res = await window.api.removeReminder(r.id);
   if (res.locked) return;
   await renderReminders();
-  toast('Reminder cancelled');
+  toast('Reminder deleted');
 }
 
 // Every reminder in Settings (upcoming, then ones already sent), and the open login's own on its page.
@@ -4418,7 +4422,7 @@ async function renderReminders() {
   reminderCache = { upcoming: data.upcoming || [], recent: data.recent || [] };
   const { upcoming, recent } = reminderCache;
   const editUpcoming = (x) => openReminder(null, false, { id: x.id, mode: 'edit', record: x });
-  $('s-reminder-list').replaceChildren(...upcoming.map((r) => reminderItem(r, { showLogin: true, open: true, onButton: cancelReminder, onEdit: editUpcoming })));
+  $('s-reminder-list').replaceChildren(...upcoming.map((r) => reminderItem(r, { showLogin: true, open: true, onButton: deleteReminder, onEdit: editUpcoming })));
   $('s-reminder-list').classList.toggle('hidden', !upcoming.length);
   $('s-reminder-empty').classList.toggle('hidden', !!upcoming.length);
   $('s-recent-list').replaceChildren(
@@ -4427,7 +4431,6 @@ async function renderReminders() {
         showLogin: true,
         open: true,
         note: `Sent ${whenText(r.shownAt || r.at)}`,
-        button: 'Remove',
         editLabel: 'Edit',
         onEdit: (x) => openReminder(null, false, { id: x.id, mode: 'again', record: x }), // set it to run again, or repeat
         onButton: async (x) => {
@@ -4440,7 +4443,7 @@ async function renderReminders() {
   $('s-recent-wrap').classList.toggle('hidden', !recent.length);
   const e = current();
   const mine = e ? upcoming.filter((r) => r.loginId === e.id) : [];
-  $('v-reminder-list').replaceChildren(...mine.map((r) => reminderItem(r, { onButton: cancelReminder, onEdit: editUpcoming })));
+  $('v-reminder-list').replaceChildren(...mine.map((r) => reminderItem(r, { onButton: deleteReminder, onEdit: editUpcoming })));
   $('v-reminders').classList.toggle('hidden', !mine.length);
   if (!$('edit-pane').classList.contains('hidden')) renderEditorReminders();
 }
@@ -4460,11 +4463,10 @@ function resetEditorReminders() {
 function renderEditorReminders() {
   const existing = editingId ? reminderCache.upcoming.filter((r) => r.loginId === editingId && !editorReminders.removed.has(r.id)) : [];
   const items = [
-    ...existing.map((r) => reminderItem(r, { onButton: cancelReminder, onEdit: (x) => openReminder(null, false, { id: x.id, mode: 'edit', record: x }) })),
+    ...existing.map((r) => reminderItem(r, { onButton: deleteReminder, onEdit: (x) => openReminder(null, false, { id: x.id, mode: 'edit', record: x }) })),
     ...editorReminders.pending.map((r) =>
       reminderItem(r, {
         note: `${whenText(r.at)} · new`,
-        button: 'Remove',
         onButton: (x) => {
           editorReminders.pending = editorReminders.pending.filter((p) => p.id !== x.id);
           renderEditorReminders();
