@@ -1544,7 +1544,21 @@ function folderNames() {
   return allFolders;
 }
 
+// The login whose folders were last opened to show it (so closing them afterwards sticks).
+let revealedKey = '';
+// Opening a login (from a reminder, a search, a move…) opens the folders it's in, once.
+function revealSelected() {
+  const e = current();
+  const key = e && e.folder ? `${e.id}\n${e.folder}` : '';
+  if (key === revealedKey) return;
+  revealedKey = key;
+  let changed = false;
+  for (let f = key && e.folder; f; f = parentOf(f)) changed = collapsedFolders.delete(f) || changed;
+  if (changed) saveCollapsed();
+}
+
 function renderList() {
+  revealSelected();
   const list = $('entry-list');
   list.replaceChildren();
   const items = sortedFiltered();
@@ -1573,14 +1587,12 @@ function renderList() {
     if (!children.has(p)) children.set(p, []);
     children.get(p).push(n);
   }
-  const selected = current();
   const countIn = (name) => items.filter((e) => e.folder && insideOf(e.folder, name)).length;
   const addFolder = (name) => {
     const group = groups.get(name) || [];
     const subs = children.get(name) || [];
-    // Searching opens every folder; a folder holding the open login stays open too.
-    const holdsSelected = selected && selected.folder && insideOf(selected.folder, name);
-    const collapsed = !searching && collapsedFolders.has(name) && !holdsSelected;
+    // Searching opens every folder. Otherwise a folder can be closed even while a login inside it is open.
+    const collapsed = !searching && collapsedFolders.has(name);
     list.appendChild(folderHeader(name, countIn(name), collapsed));
     if (collapsed) return;
     for (const sub of subs) addFolder(sub);

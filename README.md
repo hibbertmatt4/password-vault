@@ -85,7 +85,7 @@ An offline, encrypted password manager for Windows and Mac.
   - **Make one:** click **New folder** next to *Your logins*, or right-click any empty space in the sidebar.
   - **Folders inside folders:** right-click a folder and choose **New folder inside**, or drag a folder onto another folder. Drag it to empty space (or choose **Move out of**) to bring it back up a level. Folders can go up to 8 levels deep.
   - **Fill it:** drag logins onto a folder, or out of it to empty space. You can also right-click a login and choose **Move to folder**, or pick a folder in the login's **Folder** dropdown.
-  - **Opening and closing:** left-click anywhere on a folder to open or close it.
+  - **Opening and closing:** left-click anywhere on a folder to open or close it, even while a login inside it is open on the page (the login stays open). Opening a login from somewhere else, such as a reminder or a search, opens its folders so you can see it in the list.
   - **Folder menu:** right-click a folder for **Add a password / note to this folder**, **New folder inside**, open/close, rename, move out or delete. On hover, **+** adds a password or note straight into it, and the pencil and bin rename or delete it.
   - **Deleting a folder** never deletes its logins or the folders inside it; they move up a level.
   - Folders, including empty ones, sync between your computers.
