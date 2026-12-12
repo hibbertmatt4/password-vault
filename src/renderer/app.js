@@ -2574,10 +2574,13 @@ function lineAfterTable(table) {
   line.appendChild(document.createElement('br'));
   notesEd.appendChild(line);
 }
-function setTableSide(table, side) {
+// side: 'left', 'right' or '' (its own line); x: how far in from that side, as a percentage of the notes' width.
+function setTableSide(table, side, x = 0) {
   side ? table.setAttribute('data-side', side) : table.removeAttribute('data-side');
+  side && x > 0 ? table.setAttribute('data-x', String(Math.min(90, x))) : table.removeAttribute('data-x');
   if (side) lineAfterTable(table);
 }
+const isBlankLine = (n) => !!n && n.nodeName === 'DIV' && !n.textContent.trim() && !n.querySelector('img,table');
 // The places a table can be dropped: the start of each line of the notes.
 function noteLines(skip) {
   const lines = [];
@@ -2588,40 +2591,64 @@ function noteLines(skip) {
       const r = document.createRange();
       r.selectNode(n);
       const box = r.getClientRects()[0];
-      if (box) lines.push({ node: n, top: box.top });
+      if (box) lines.push({ node: n, top: box.top, bottom: r.getBoundingClientRect().bottom });
     }
     prev = n;
   }
   return lines;
 }
-// Where the pointer would put the table: the line it goes before (null = the end) and the side.
-function tableDropAt(table, x, y) {
+// Where the table would go if its top-left corner were put at (left, top). Across it goes exactly there; down it
+// goes to the nearest line of text, or below the text by as many blank lines as it takes.
+function tableDropAt(table, left, top, width) {
+  table.classList.add('table-lifted'); // (measure the text as it is without the table)
   const ed = notesEd.getBoundingClientRect();
-  const part = (x - ed.left) / ed.width;
-  const side = part < 0.34 ? 'left' : part > 0.66 ? 'right' : '';
+  const css = getComputedStyle(notesEd);
+  const start = ed.left + parseFloat(css.paddingLeft);
+  const full = notesEd.clientWidth - parseFloat(css.paddingLeft) - parseFloat(css.paddingRight);
+  const lineHeight = parseFloat(css.lineHeight) || 20;
   const lines = noteLines(table.parentNode === notesEd ? table : null);
-  let i = -1;
-  while (i + 1 < lines.length && lines[i + 1].top <= y) i++;
-  const last = notesEd.lastElementChild && notesEd.lastElementChild.getBoundingClientRect();
-  const atEnd = !lines.length || (last && y > last.bottom + 6);
-  const line = atEnd ? null : lines[Math.max(0, i)];
-  return { side, before: line && line.node, top: line ? line.top : last ? last.bottom : ed.top + 10 };
+  while (lines.length && isBlankLine(lines[lines.length - 1].node)) lines.pop();
+  const end = lines.length ? Math.max(...lines.map((l) => l.bottom)) : ed.top + parseFloat(css.paddingTop) - notesEd.scrollTop;
+  table.classList.remove('table-lifted');
+
+  const at = Math.max(0, Math.min(full - width, left - start));
+  const side = at + width / 2 <= full / 2 ? 'left' : 'right';
+  const x = Math.round(((side === 'left' ? at : full - width - at) / full) * 100);
+  const shown = side === 'left' ? start + (x / 100) * full : start + full - (x / 100) * full - width;
+  if (!lines.length || top > end - lineHeight / 2) {
+    const extra = Math.max(0, Math.min(60, Math.round((top - end) / lineHeight)));
+    return { side, x, before: null, extra, left: shown, top: end + extra * lineHeight };
+  }
+  const line = lines.reduce((best, l) => (Math.abs(l.top - top) < Math.abs(best.top - top) ? l : best));
+  return { side, x, before: line.node, extra: 0, left: shown, top: line.top };
 }
-function moveTable(table, { side, before }) {
+function moveTable(table, { side, x, before, extra }) {
   let target = before;
   // (its own wrapper line: leave it where it is)
   if (target && target !== table && target.contains(table)) target = target.nextSibling;
   if (target !== table) {
     const { parentNode: from, previousSibling: a, nextSibling: b } = table;
-    notesEd.insertBefore(table, target);
+    table.remove();
     // the table was what kept the lines around it apart
     if (a && b && a.parentNode === from && a.nodeName !== 'BR' && !isBlockNode(a) && !isBlockNode(b)) from.insertBefore(document.createElement('br'), b);
     if (from !== notesEd && !from.textContent.trim() && !from.querySelector('img,table')) from.remove();
+    if (!target) {
+      // (blank lines left at the end, say by an earlier drag, would push it further down than where it was dropped)
+      while (isBlankLine(notesEd.lastChild)) notesEd.lastChild.remove();
+      for (let i = 0; i < extra; i++) {
+        const line = document.createElement('div');
+        line.appendChild(document.createElement('br'));
+        notesEd.appendChild(line);
+      }
+    }
+    notesEd.insertBefore(table, target && target.parentNode === notesEd ? target : null);
   }
   // (a floated table would otherwise climb up beside a loose line of text just above it)
   const above = table.previousSibling;
   if (side && above && above.nodeName !== 'BR' && !isBlockNode(above)) table.before(document.createElement('br'));
-  setTableSide(table, side);
+  setTableSide(table, side, x);
+  if (before) while (isBlankLine(notesEd.lastChild)) notesEd.lastChild.remove(); // (space an earlier drag left behind)
+  if (!table.className) table.removeAttribute('class');
   lineAfterTable(table);
   notesEd.dispatchEvent(new Event('input'));
 }
@@ -2662,7 +2689,13 @@ function moveTable(table, { side, before }) {
   handle.addEventListener('pointerdown', (e) => {
     if (e.button !== 0 || !table || !table.isConnected) return;
     e.preventDefault();
-    drop = { started: [e.clientX, e.clientY] };
+    const t = table.getBoundingClientRect();
+    // how wide it is once text can sit beside it
+    const side = table.getAttribute('data-side');
+    if (!side) table.setAttribute('data-side', 'left');
+    const width = table.getBoundingClientRect().width;
+    if (!side) table.removeAttribute('data-side');
+    drop = { started: [e.clientX, e.clientY], grab: [e.clientX - t.left, e.clientY - t.top], width, height: t.height };
   });
   // (listened for on the whole page: the pointer leaves the little handle as soon as it moves)
   document.addEventListener('pointermove', (e) => {
@@ -2672,12 +2705,10 @@ function moveTable(table, { side, before }) {
     const ed = notesEd.getBoundingClientRect();
     if (e.clientY < ed.top + 24) notesEd.scrollTop -= 12;
     else if (e.clientY > ed.bottom - 24) notesEd.scrollTop += 12;
-    drop.at = tableDropAt(table, e.clientX, e.clientY);
-    const t = table.getBoundingClientRect();
-    const width = Math.min(t.width, ed.width - 24);
-    ghost.style.width = `${width}px`;
-    ghost.style.height = `${t.height}px`;
-    ghost.style.left = `${drop.at.side === 'right' ? ed.right - width - 12 : ed.left + 12}px`;
+    drop.at = tableDropAt(table, e.clientX - drop.grab[0], e.clientY - drop.grab[1], drop.width);
+    ghost.style.width = `${drop.width}px`;
+    ghost.style.height = `${drop.height}px`;
+    ghost.style.left = `${drop.at.left}px`;
     ghost.style.top = `${drop.at.top}px`;
     show(ghost);
   });

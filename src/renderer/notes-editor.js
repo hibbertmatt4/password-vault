@@ -83,6 +83,7 @@
   // The page's security policy stops inline styles, so notes carry plain colors (a style written by the editor, or
   // data-fill on a table cell) and a rule per color, made here in code, draws each one. Any color can be used (the
   // picker's custom colors too): registerColor() adds its rule the first time it is picked or turns up in a note.
+  const TABLE_X_MAX = 90;
   const colorSheet = (() => {
     try {
       const sheet = new CSSStyleSheet();
@@ -104,6 +105,10 @@
   if (colorSheet) {
     for (const [name, stack] of FONTS) colorSheet.insertRule(`.rich font[face='${name}'] { font-family: ${stack}; }`, colorSheet.cssRules.length);
     for (let pt = SIZE_MIN; pt <= SIZE_MAX; pt++) colorSheet.insertRule(`.rich [data-pt='${pt}'] { font-size: ${pt}pt; }`, colorSheet.cssRules.length);
+    // a table dragged partway across: its distance from its side, as a percentage of the notes' width
+    for (let x = 1; x <= TABLE_X_MAX; x++) {
+      for (const side of ['left', 'right']) colorSheet.insertRule(`.rich table[data-side='${side}'][data-x='${x}'] { margin-${side}: ${x}%; }`, colorSheet.cssRules.length);
+    }
   }
   const ALIGN = ['center', 'right', 'justify'];
   const MAX_HTML = 8 * 1024 * 1024; // pictures make notes bigger
@@ -243,7 +248,11 @@
         // a table with the text beside it (on the left or right of the notes)
         if (tag === 'table') {
           const side = n.getAttribute('data-side');
-          if (side === 'left' || side === 'right') el.setAttribute('data-side', side);
+          if (side === 'left' || side === 'right') {
+            el.setAttribute('data-side', side);
+            const x = Number(n.getAttribute('data-x'));
+            if (Number.isInteger(x) && x >= 1 && x <= TABLE_X_MAX) el.setAttribute('data-x', String(x));
+          }
         }
         if (tag === 'br') {
           to.appendChild(el);
