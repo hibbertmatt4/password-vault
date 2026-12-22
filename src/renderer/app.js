@@ -2441,7 +2441,7 @@ $('notes-toolbar').addEventListener('click', (e) => {
       { text: 'Insert column left', icon: ICON.plus, run: edit((c) => RichNotes.addColumn(c, false)) },
       { text: 'Insert column right', icon: ICON.plus, run: edit((c) => RichNotes.addColumn(c, true)) },
       '-',
-      { text: 'Delete row', icon: ICON.trash, danger: true, run: edit((c) => RichNotes.deleteRow(c)) },
+      { text: deleteRowsLabel(td), icon: ICON.trash, danger: true, run: edit((c) => deleteRowsAt(c)) },
       { text: 'Delete column', icon: ICON.trash, danger: true, run: edit((c) => RichNotes.deleteColumn(c)) },
       { text: 'Delete table', icon: ICON.trash, danger: true, run: edit((c) => c.closest('table').remove()) },
       '-',
@@ -2452,6 +2452,18 @@ $('notes-toolbar').addEventListener('click', (e) => {
 
 // The table cells picked with Ctrl + drag.
 const pickedCells = () => editMulti.ranges().map((r) => r._cell).filter((c) => c && c.isConnected);
+// "Delete row" takes the row of this cell, or every row that has a picked cell when this cell is one of several picked.
+function rowsOf(td) {
+  const picked = pickedCells().filter((c) => c.closest('table') === td.closest('table'));
+  return [...new Set((picked.length > 1 && picked.includes(td) ? picked : [td]).map((c) => c.parentElement))];
+}
+const deleteRowsLabel = (td) => (rowsOf(td).length > 1 ? `Delete ${rowsOf(td).length} rows` : 'Delete row');
+function deleteRowsAt(td) {
+  const table = td.closest('table');
+  for (const tr of rowsOf(td)) tr.remove();
+  editMulti.clear();
+  if (!table.rows.length) table.remove(); // (the last row going takes the empty table with it)
+}
 // The color drop-down for filling the cell the cursor is in, its row or column, the picked cells, or the whole table.
 function openFillColors(x, y, scope) {
   const td = notesCell();
@@ -3108,6 +3120,27 @@ window.api.onEditMenu((info) => {
   );
   if (info.hide && inNotes) {
     items.push('-', { text: info.hide.unhide ? 'Unhide' : 'Hide (like a password)', icon: EDIT_ICON.hide, run: () => toggleSecret() });
+  }
+  // Right-click inside a table in the notes: add or delete rows and columns.
+  const cell = inNotes && lastContext.el.closest('td');
+  if (cell && notesEd.contains(cell)) {
+    const tableEdit = (fn) => () => {
+      focusNotes();
+      const next = fn(cell);
+      placeCaret(next && next.isConnected ? next : cell.isConnected ? cell : null);
+      notesEd.dispatchEvent(new Event('input'));
+    };
+    items.push(
+      '-',
+      { label: 'Table' },
+      { text: 'Insert row above', icon: ICON.plus, run: tableEdit((c) => RichNotes.addRow(c, false)) },
+      { text: 'Insert row below', icon: ICON.plus, run: tableEdit((c) => RichNotes.addRow(c, true)) },
+      { text: 'Insert column left', icon: ICON.plus, run: tableEdit((c) => RichNotes.addColumn(c, false)) },
+      { text: 'Insert column right', icon: ICON.plus, run: tableEdit((c) => RichNotes.addColumn(c, true)) },
+      { text: deleteRowsLabel(cell), icon: ICON.trash, danger: true, run: tableEdit((c) => deleteRowsAt(c)) },
+      { text: 'Delete column', icon: ICON.trash, danger: true, run: tableEdit((c) => RichNotes.deleteColumn(c)) },
+      { text: 'Delete table', icon: ICON.trash, danger: true, run: tableEdit((c) => c.closest('table').remove()) }
+    );
   }
   items.push('-', { text: 'Select all', icon: EDIT_ICON.all, run: edit('selectAll') });
   popupMenu(lastContext.x, lastContext.y, items, { noFocus: true });
