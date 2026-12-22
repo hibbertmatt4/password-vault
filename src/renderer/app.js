@@ -2434,6 +2434,8 @@ $('notes-toolbar').addEventListener('click', (e) => {
       { text: 'Table on the right, text on the left', run: edit((c) => setTableSide(c.closest('table'), 'right')) },
       { text: 'Table on its own line', run: edit((c) => setTableSide(c.closest('table'), '')) },
       '-',
+      { text: 'Reset column widths', run: edit((c) => c.closest('table').querySelectorAll('td[data-w]').forEach((x) => x.removeAttribute('data-w'))) },
+      '-',
       { text: 'Insert row above', icon: ICON.plus, run: edit((c) => RichNotes.addRow(c, false)) },
       { text: 'Insert row below', icon: ICON.plus, run: edit((c) => RichNotes.addRow(c, true)) },
       { text: 'Insert column left', icon: ICON.plus, run: edit((c) => RichNotes.addColumn(c, false)) },
@@ -2719,6 +2721,79 @@ function moveTable(table, { side, x, before, extra }) {
   });
   document.addEventListener('pointercancel', () => drop && drop_());
 })();
+
+// ---------- dragging a column's edge to make it wider or narrower ----------
+// A cell's column number (counting cells that span several columns), and how many columns it covers.
+const colSpanOf = (td) => parseInt(td.getAttribute('colspan'), 10) || 1;
+function colStart(td) {
+  let n = 0;
+  for (let c = td.previousElementSibling; c; c = c.previousElementSibling) n += colSpanOf(c);
+  return n;
+}
+// The one-column cells of a column, in every row.
+function columnCells(table, col) {
+  return [...table.rows].flatMap((tr) => [...tr.cells].filter((c) => colSpanOf(c) === 1 && colStart(c) === col));
+}
+// The column edge the mouse is on (within a few pixels of a cell's right or left side), or null.
+function columnEdgeAt(e) {
+  const td = e.target.closest && e.target.closest('td');
+  if (!td || !notesEd.contains(td)) return null;
+  const r = td.getBoundingClientRect();
+  const grab = 5;
+  if (Math.abs(e.clientX - r.right) <= grab) return { td, col: colStart(td) + colSpanOf(td) - 1 };
+  if (Math.abs(e.clientX - r.left) <= grab && td.previousElementSibling) return { td: td.previousElementSibling, col: colStart(td) - 1 };
+  return null;
+}
+notesEd.addEventListener('mousemove', (e) => {
+  if (e.buttons) return;
+  notesEd.classList.toggle('col-resize', !!columnEdgeAt(e));
+});
+notesEd.addEventListener('mouseleave', () => notesEd.classList.remove('col-resize'));
+notesEd.addEventListener(
+  'mousedown',
+  (e) => {
+    if (e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey) return;
+    const edge = columnEdgeAt(e);
+    if (!edge) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const table = edge.td.closest('table');
+    // Every column gets its present width first, so only the one being dragged changes.
+    const cols = Math.max(...[...table.rows].map((tr) => [...tr.cells].reduce((n, c) => n + colSpanOf(c), 0)));
+    // (measured all at once first: sizing one column would otherwise move the others before they are measured)
+    const present = [];
+    for (let c = 0; c < cols; c++) {
+      const cells = columnCells(table, c);
+      present.push({ cells, width: Math.round(Math.max(0, ...cells.map((x) => x.getBoundingClientRect().width))) });
+    }
+    for (const { cells, width } of present) {
+      for (const x of cells) if (!x.hasAttribute('data-w') && width >= RichNotes.COL_MIN) x.setAttribute('data-w', String(width)), RichNotes.registerWidth(width);
+    }
+    const cells = columnCells(table, edge.col);
+    if (!cells.length) return;
+    const startX = e.clientX;
+    const startW = Number(cells[0].getAttribute('data-w')) || Math.round(cells[0].getBoundingClientRect().width);
+    const full = notesEd.clientWidth - 24;
+    const maxW = Math.max(RichNotes.COL_MIN, Math.min(RichNotes.COL_MAX, full - 20));
+    let moved = false;
+    const move = (ev) => {
+      const w = Math.max(RichNotes.COL_MIN, Math.min(maxW, Math.round(startW + ev.clientX - startX)));
+      RichNotes.registerWidth(w);
+      for (const c of cells) c.setAttribute('data-w', String(w));
+      moved = true;
+      notesEd.classList.add('col-resize');
+    };
+    const up = () => {
+      document.removeEventListener('mousemove', move, true);
+      document.removeEventListener('mouseup', up, true);
+      notesEd.classList.remove('col-resize');
+      if (moved) notesEd.dispatchEvent(new Event('input'));
+    };
+    document.addEventListener('mousemove', move, true);
+    document.addEventListener('mouseup', up, true);
+  },
+  true
+);
 
 // Tab / Shift+Tab move between table cells (Tab in the last cell adds a row). Ctrl+Shift+X: strikethrough.
 notesEd.addEventListener('keydown', (e) => {

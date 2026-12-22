@@ -102,6 +102,15 @@
     colorSheet.insertRule(`.rich td[data-fill='${hex.slice(1)}'] { background-color: ${hex}; }`, colorSheet.cssRules.length);
   }
   PALETTE.forEach(registerColor);
+  // A table column's width (dragged at its edge) is kept as data-w (pixels) on its cells, drawn by a rule per width.
+  const COL_MIN = 36;
+  const COL_MAX = 1200;
+  const knownWidths = new Set();
+  function registerWidth(w) {
+    if (!Number.isInteger(w) || w < COL_MIN || w > COL_MAX || knownWidths.has(w) || !colorSheet) return;
+    knownWidths.add(w);
+    colorSheet.insertRule(`.rich td[data-w='${w}'] { width: ${w}px; min-width: 0; box-sizing: border-box; }`, colorSheet.cssRules.length);
+  }
   if (colorSheet) {
     for (const [name, stack] of FONTS) colorSheet.insertRule(`.rich font[face='${name}'] { font-family: ${stack}; }`, colorSheet.cssRules.length);
     for (let pt = SIZE_MIN; pt <= SIZE_MAX; pt++) colorSheet.insertRule(`.rich [data-pt='${pt}'] { font-size: ${pt}pt; }`, colorSheet.cssRules.length);
@@ -240,6 +249,11 @@
             el.setAttribute('data-fill', fill);
             registerColor('#' + fill);
           } else if (HIGHLIGHTS.some((h) => h[0].toLowerCase() === fill)) el.setAttribute('data-fill', fill); // (older notes: a color name)
+          const w = Number(n.getAttribute('data-w'));
+          if (Number.isInteger(w) && w >= COL_MIN && w <= COL_MAX) {
+            el.setAttribute('data-w', String(w));
+            registerWidth(w);
+          }
           for (const a of ['colspan', 'rowspan']) {
             const v = parseInt(n.getAttribute(a), 10);
             if (v > 1 && v <= 20) el.setAttribute(a, String(v));
@@ -462,5 +476,5 @@
     }
   }
 
-  window.RichNotes = { secretHtml, maskSecrets, SIZES, HIGHLIGHTS, COLOURS, THEME_COLORS, STANDARD_COLORS, DEFAULT_TEXT, FONTS, DEFAULT_FONT, SIZE_PRESETS, SIZE_MIN, SIZE_MAX, registerColor, sanitize, toText, hasFormatting, fromPlain, richFor, tableHtml, addRow, addColumn, deleteRow, deleteColumn };
+  window.RichNotes = { secretHtml, maskSecrets, SIZES, HIGHLIGHTS, COLOURS, THEME_COLORS, STANDARD_COLORS, DEFAULT_TEXT, FONTS, DEFAULT_FONT, SIZE_PRESETS, SIZE_MIN, SIZE_MAX, COL_MIN, COL_MAX, registerColor, registerWidth, sanitize, toText, hasFormatting, fromPlain, richFor, tableHtml, addRow, addColumn, deleteRow, deleteColumn };
 })();

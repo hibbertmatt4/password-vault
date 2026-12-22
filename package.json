@@ -1,7 +1,7 @@
 {
   "name": "password-vault",
   "productName": "Password Vault",
-  "version": "1.32.2",
+  "version": "1.33.0",
   "description": "Password Vault",
   "main": "src/main.js",
   "author": "Matt",
