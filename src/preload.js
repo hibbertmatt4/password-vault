@@ -26,7 +26,7 @@ contextBridge.exposeInMainWorld('api', {
   generate: (opts) => ipcRenderer.invoke('generate', opts),
   copy: (text) => ipcRenderer.invoke('clipboard:copy', text),
   openUrl: (url) => ipcRenderer.invoke('openUrl', url),
-  onLocked: (cb) => ipcRenderer.on('vault:locked', (_e, reason) => cb(reason)),
+  onLocked: (cb) => ipcRenderer.on('vault:locked', (_e, reason, saved) => cb(reason, saved)),
   onChanged: (cb) => ipcRenderer.on('vault:changed', () => cb()),
   syncProviders: () => ipcRenderer.invoke('sync:providers'),
   syncChooseFolder: () => ipcRenderer.invoke('sync:chooseFolder'),

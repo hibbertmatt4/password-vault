@@ -4703,7 +4703,7 @@ $('lock-btn').addEventListener('click', () => {
   window.api.lock();
 });
 
-window.api.onLocked((reason) => {
+window.api.onLocked((reason, saved) => {
   if (reason === 'closed') closedLockAt = Date.now();
   closeReminder();
   closePreview();
@@ -4715,7 +4715,8 @@ window.api.onLocked((reason) => {
   };
   // Idle lock: ask for Touch ID again right away. Locking by hand or closing: don't. Sleep / screen lock:
   // wait for the computer to wake (onBioRetry), since Touch ID can't be shown while it's asleep.
-  showLockScreen(messages[reason] || '', reason === 'idle');
+  const note = saved ? ` “${saved}” was unfinished, so it was saved for you.` : '';
+  showLockScreen(messages[reason] ? messages[reason] + note : '', reason === 'idle');
 });
 
 // ---------- updates ----------

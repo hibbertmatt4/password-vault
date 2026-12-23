@@ -456,16 +456,17 @@ async function quitFromMenu() {
 // Before the app closes or restarts on purpose (quit, closing the window, installing an update), ask the page to
 // save any login or note that's half-written, and wait for its answer (a few seconds at most). Returns what the
 // page said ({ saved, title }) or null.
-function flushWork(timeoutMs = 4000) {
+function flushWork(timeoutMs = 4000, { notice = true } = {}) {
   return new Promise((resolve) => {
-    if (!win || win.isDestroyed() || !win.isVisible() || !vault || !vault.isUnlocked()) return resolve(null);
+    // (a window that's minimized or behind others still saves: that's when the idle lock catches people out)
+    if (!win || win.isDestroyed() || !vault || !vault.isUnlocked()) return resolve(null);
     let finished = false;
     const finish = (result) => {
       if (finished) return;
       finished = true;
       ipcMain.removeListener('app:flushed', onAnswer);
       clearTimeout(timer);
-      if (result && result.saved) settings.set('savedNotice', `Saved “${result.title || 'your unfinished entry'}” for you before closing.`);
+      if (notice && result && result.saved) settings.set('savedNotice', `Saved “${result.title || 'your unfinished entry'}” for you before closing.`);
       resolve(result || null);
     };
     const onAnswer = (_e, result) => finish(result);
@@ -714,11 +715,28 @@ ipcMain.handle('spell:add', (e, word) => {
   e.sender.session.addWordToSpellCheckerDictionary(String(word));
 });
 
+// Locking because nobody has touched the computer for a while (or it's locking / going to sleep): a login or note
+// that's half-written is saved first (the page does that), so coming back doesn't mean starting over.
+let lockingAfterSave = false;
 function lockVault(reason) {
+  if ((reason === 'idle' || reason === 'system') && vault && vault.isUnlocked() && win && !win.isDestroyed()) {
+    if (lockingAfterSave) return;
+    lockingAfterSave = true;
+    flushWork(reason === 'system' ? 1500 : 4000, { notice: false })
+      .catch(() => null)
+      .then((r) => {
+        lockingAfterSave = false;
+        finishLock(reason, r && r.saved ? r.title || 'your unfinished entry' : '');
+      });
+    return;
+  }
+  finishLock(reason, '');
+}
+function finishLock(reason, savedTitle) {
   if (vault && vault.isUnlocked()) {
-    syncLog(`vault locked (${reason}); watching for changes: ${isSynced() ? 'yes' : 'no (not synced)'}, change-list key: ${notifyKey ? 'yes' : 'no'}`);
+    syncLog(`vault locked (${reason}); watching for changes: ${isSynced() ? 'yes' : 'no (not synced)'}, change-list key: ${notifyKey ? 'yes' : 'no'}${savedTitle ? '; saved an unfinished entry first' : ''}`);
     vault.lock();
-    if (win && !win.isDestroyed()) win.webContents.send('vault:locked', reason);
+    if (win && !win.isDestroyed()) win.webContents.send('vault:locked', reason, savedTitle);
   }
   clearOpenedFiles();
   rebuildTrayMenu();

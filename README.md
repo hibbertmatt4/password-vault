@@ -77,7 +77,7 @@ An offline, encrypted password manager for Windows and Mac.
   - **Where they're kept:** on that computer only, sealed by the operating system. They don't sync.
 - Built-in strong password generator and a strength meter.
 - Copied passwords are **wiped from the clipboard after 30 seconds**.
-- **Auto-locks** after 5 minutes of inactivity, or when your computer locks or sleeps. You can also lock it yourself with Ctrl+L / Cmd+L.
+- **Auto-locks** after 5 minutes of inactivity, or when your computer locks or sleeps. You can also lock it yourself with Ctrl+L / Cmd+L. If you were in the middle of adding or editing a login or note, it is saved first (a new one with no name is saved as "Untitled"), and the lock screen says which one, so you don't start over.
 - Repeated wrong master passwords get progressively slower.
 - The same green title bar on both systems: the logo, then the **Vault / Edit / Window** menus (on a Mac they sit beside the window buttons, and the usual menu bar at the top of the screen still works too).
 
