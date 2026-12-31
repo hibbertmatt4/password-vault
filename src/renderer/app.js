@@ -107,8 +107,8 @@ let providers = [];
 let lockScreenShownBefore = false;
 
 async function showLockScreen(message, askBio) {
-  // Touch ID / Windows Hello pops up by itself when the app opens (and after an idle lock, or after
-  // the computer wakes up / unlocks: see onBioRetry). `askBio` says so explicitly for a lock.
+  // Touch ID / Windows Hello pops up by itself only when the app is opened (a lock, whatever the reason, just
+  // shows the Touch ID button). `askBio` says so explicitly.
   const appJustOpened = !lockScreenShownBefore;
   lockScreenShownBefore = true;
   const status = await window.api.status();
@@ -180,11 +180,6 @@ const justClosed = () => Date.now() - closedLockAt < 4000;
 window.api.onShown(() => {
   if (justClosed()) return;
   if (!$('lock-screen').classList.contains('hidden') && !creating && !bioBusy) updateBioButton(true);
-});
-
-// The computer woke up or was unlocked while this lock screen is showing: ask for Touch ID / Windows Hello now.
-window.api.onBioRetry(() => {
-  if (!$('lock-screen').classList.contains('hidden') && !creating && !bioBusy && !justClosed()) updateBioButton(true);
 });
 
 let bioBusy = false;
@@ -4713,10 +4708,9 @@ window.api.onLocked((reason, saved) => {
     system: 'Locked because your computer was locked or went to sleep.',
     'password-changed': 'Your master password was changed on another computer. Unlock with the new one.',
   };
-  // Idle lock: ask for Touch ID again right away. Locking by hand or closing: don't. Sleep / screen lock:
-  // wait for the computer to wake (onBioRetry), since Touch ID can't be shown while it's asleep.
+  // However it locked (by hand, idle, sleep, closing), Touch ID / Windows Hello is only asked for when its button is clicked.
   const note = saved ? ` “${saved}” was unfinished, so it was saved for you.` : '';
-  showLockScreen(messages[reason] ? messages[reason] + note : '', reason === 'idle');
+  showLockScreen(messages[reason] ? messages[reason] + note : '', false);
 });
 
 // ---------- updates ----------
